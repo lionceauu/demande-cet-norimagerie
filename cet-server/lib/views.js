@@ -329,7 +329,7 @@ ${msg ? `<div class="msg ${msg.type}">${esc(msg.texte)}</div>` : ''}
   <div class="bloc"><h2>Décision</h2>${decision}</div>
   <div class="bloc"><h2>Historique</h2><ol class="hist">${hist}</ol></div>
 </div>
-<iframe class="pdf" src="/demande/${d.id}/pdf" title="Feuille de demande ${esc(d.numero)}"></iframe></div></main>`, { nav: '/tableau-de-bord' });
+<iframe class="pdf" src="/demande/${d.id}/pdf${d.decision ? '?v=' + encodeURIComponent(d.decision.le) : ''}" title="Feuille de demande ${esc(d.numero)}"></iframe></div></main>`, { nav: '/tableau-de-bord' });
 }
 
 

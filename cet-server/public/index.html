@@ -711,73 +711,6 @@
       line-height: 1.6;
     }
 
-    /* ── Bloc décision du responsable (document retrait) ─────── */
-    .decision-block {
-      margin-top: 1.75rem;
-      border: 1.5px solid var(--gray-100);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .decision-head {
-      display: flex; align-items: center; gap: .55rem;
-      background: linear-gradient(135deg, var(--blue) 0%, var(--navy) 70%);
-      color: #fff;
-      padding: .7rem 1.1rem;
-      font-size: .82rem; font-weight: 700;
-      letter-spacing: .3px; text-transform: uppercase;
-    }
-    .decision-head svg { flex-shrink: 0; }
-    .decision-body { padding: 1.15rem 1.1rem 1.25rem; }
-    .decision-options {
-      display: grid; grid-template-columns: 1fr 1fr; gap: .9rem;
-    }
-    .decision-opt {
-      display: flex; align-items: center; gap: .7rem;
-      border: 1.5px solid var(--gray-100);
-      border-radius: 8px;
-      padding: .8rem 1rem;
-    }
-    .decision-checkbox {
-      width: 22px; height: 22px; flex-shrink: 0;
-      border: 2px solid var(--gray-400);
-      border-radius: 5px;
-    }
-    .decision-opt.accept { background: rgba(46,125,91,.05); border-color: rgba(46,125,91,.35); }
-    .decision-opt.refuse { background: rgba(180,60,55,.04);  border-color: rgba(180,60,55,.30); }
-    .decision-opt.accept .decision-checkbox { border-color: #2e7d5b; }
-    .decision-opt.refuse .decision-checkbox { border-color: #b43c37; }
-    .decision-opt .do-label { font-weight: 700; font-size: .9rem; color: var(--navy); }
-    .decision-opt .do-sub { font-size: .72rem; color: var(--gray-400); margin-top: .1rem; }
-    .decision-opt.accept .do-label { color: #2e7d5b; }
-    .decision-opt.refuse .do-label { color: #b43c37; }
-    .decision-motif { margin-top: 1.1rem; }
-    .decision-motif .dm-label {
-      font-size: .74rem; font-weight: 600; letter-spacing: .3px;
-      text-transform: uppercase; color: var(--gray-400);
-    }
-    .decision-motif .dm-line {
-      border-bottom: 1px dashed var(--gray-400);
-      height: 1.6rem; margin-top: .35rem;
-    }
-    .decision-motif .dm-line + .dm-line { margin-top: .8rem; }
-    .decision-sign {
-      display: flex; justify-content: space-between; gap: 1.2rem;
-      margin-top: 1.3rem;
-    }
-    .decision-sign .ds-col { flex: 1; }
-    .decision-sign .ds-label {
-      font-size: .74rem; font-weight: 600; letter-spacing: .3px;
-      text-transform: uppercase; color: var(--gray-400);
-    }
-    .decision-sign .ds-line {
-      border-bottom: 1px solid var(--gray-400);
-      height: 1.9rem; margin-top: .3rem;
-    }
-    @media (max-width: 600px) {
-      .decision-options { grid-template-columns: 1fr; }
-      .decision-sign { flex-direction: column; }
-    }
-
     /* contractual rules list */
     .rules-list {
       list-style: none;
@@ -936,21 +869,6 @@
   .sig-name { color: #1F2633; }
   .sig-date-label { color: #5A6375; font-size: .8rem; }
   .sig-line { background: #1F2633; height: 1px; }
-  .decision-block { border: 1px solid #9AA2B1; border-radius: 0; }
-  .decision-head { background: #22357A; font-size: .9rem; text-transform: none; letter-spacing: 0; }
-  .decision-head svg { display: none; }
-  .decision-opt, .decision-opt.accept, .decision-opt.refuse { background: #fff; border-radius: 0; }
-  .decision-opt.accept { border-color: #1E6B3F; }
-  .decision-opt.refuse { border-color: #A3241C; }
-  .decision-checkbox { border-radius: 2px; }
-  .decision-opt.accept .decision-checkbox { border-color: #1E6B3F; }
-  .decision-opt.refuse .decision-checkbox { border-color: #A3241C; }
-  .decision-opt.accept .do-label { color: #1E6B3F; }
-  .decision-opt.refuse .do-label { color: #A3241C; }
-  .decision-opt .do-sub { color: #5A6375; font-size: .78rem; }
-  .decision-motif .dm-label, .decision-sign .ds-label { color: #5A6375; font-size: .8rem; text-transform: none; letter-spacing: 0; }
-  .decision-motif .dm-line { border-bottom: 1px solid #9AA2B1; }
-  .decision-sign .ds-line { border-bottom: 1px solid #1F2633; }
   .legal-note { background: #F2F4F7; border-left: 3px solid #22357A; border-radius: 0; color: #1F2633; font-size: .8rem; }
   .print-doc-footer { background: #fff; color: #5A6375; font-size: .75rem; }
   .print-doc-footer strong { color: #1F2633; }
@@ -1338,7 +1256,7 @@
     <div class="preview-success-banner" id="banniere-envoyee" style="display:none">
       <div>
         <strong>Demande envoyée</strong>
-        <span>Votre demande a été transmise par mail à la Direction. Imprimez ce document, signez-le et remettez-le à la Direction, qui statuera sur votre demande (acceptation ou refus).</span>
+        <span>Votre demande a été transmise par mail à la Direction. Vous recevrez sa décision (acceptation ou refus) par mail.</span>
       </div>
     </div>
 
@@ -1488,51 +1406,8 @@
             </div>
           </div>
 
-          <!-- Décision du responsable — RETRAIT uniquement -->
-          <div class="decision-block" id="decision-block" style="display:none">
-            <div class="decision-head">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-              Décision de la Direction
-            </div>
-            <div class="decision-body">
-              <div class="decision-options">
-                <div class="decision-opt accept">
-                  <span class="decision-checkbox"></span>
-                  <div>
-                    <div class="do-label">Demande acceptée</div>
-                    <div class="do-sub">La demande est validée.</div>
-                  </div>
-                </div>
-                <div class="decision-opt refuse">
-                  <span class="decision-checkbox"></span>
-                  <div>
-                    <div class="do-label">Demande refusée</div>
-                    <div class="do-sub">Préciser le motif du refus ci-dessous.</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="decision-motif">
-                <div class="dm-label">Motif du refus (le cas échéant)</div>
-                <div class="dm-line"></div>
-                <div class="dm-line"></div>
-              </div>
-
-              <div class="decision-sign">
-                <div class="ds-col">
-                  <div class="ds-label">Nom et fonction (Direction)</div>
-                  <div class="ds-line"></div>
-                </div>
-                <div class="ds-col">
-                  <div class="ds-label">Date et signature</div>
-                  <div class="ds-line"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div class="legal-note" id="legal-note-retrait">
-            La Direction statue sur cette demande (acceptation ou refus motivé) dans le bloc ci-dessus. Une copie du document est conservée par la Direction.
+            La Direction statue sur cette demande (acceptation ou refus motivé) depuis son tableau de bord. La décision vous est communiquée par mail.
           </div>
 
         </div>
@@ -1871,7 +1746,6 @@
     document.getElementById('dh-badge').style.display = isRetrait ? 'none' : 'inline-flex';
 
     // Bloc décision responsable + note + bulle : identiques dans les deux cas
-    document.getElementById('decision-block').style.display        = 'block';
     document.getElementById('legal-note-retrait').style.display    = 'block';
     document.getElementById('ptb-num').style.display               = 'inline-block';
 

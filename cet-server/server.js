@@ -16,6 +16,7 @@ const store = require('./lib/store');
 const auth = require('./lib/auth');
 const mail = require('./lib/mail');
 const V = require('./lib/views');
+const { ajouterDecision } = require('./lib/pdf-decision');
 
 const PORT = process.env.PORT || 3000;
 const TEST = mail.MODE === 'test';
@@ -259,10 +260,23 @@ app.get('/demande/:id', auth.exigerConnexion, a(async (req, res) => {
     : req.query.err ? { type: 'err', texte: req.query.err } : null;
   res.send(V.fiche(req.user, d, msg));
 }));
+// Une fois la demande décidée, le PDF inclut une page « Décision de la Direction » pour les RH
+async function pdfAvecDecision(d, pdf) {
+  if (!d.decision) return pdf;
+  try {
+    const auteur = (await store.utilisateurs()).find(u => u.email === d.decision.parEmail);
+    return await ajouterDecision(pdf, d, auteur?.fonction);
+  } catch (err) {
+    console.error('Page de décision du PDF KO :', err.message);
+    return pdf; // on sert au moins le document d'origine
+  }
+}
 async function envoyerPdf(req, res) {
   const d = await store.lire(req.params.id);
-  const pdf = d && await store.lirePdf(d.id);
+  let pdf = d && await store.lirePdf(d.id);
   if (!pdf) return res.status(404).send('Document introuvable');
+  pdf = await pdfAvecDecision(d, pdf);
+  res.setHeader('Cache-Control', 'private, no-store'); // le contenu change après la décision
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${d.numero}.pdf"`);
   res.send(pdf);
