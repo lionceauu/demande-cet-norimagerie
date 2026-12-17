@@ -4,6 +4,7 @@
 //  /tableau-de-bord     suivi des demandes (accès Direction, connexion obligatoire)
 //  /demande/:id         fiche + PDF + décision + historique
 //  /journal             journal d'activité (traçabilité)
+//  /mot-de-passe-oublie lien de réinitialisation envoyé par mail (valable 1 h)
 //  /boite-test          boîte mail de test (uniquement sans config mail)
 require('dotenv').config({ path: require('path').join(__dirname, '.env'), quiet: true });
 const fs = require('fs');
@@ -148,6 +149,63 @@ app.get('/deconnexion', (req, res) => {
   auth.deconnecter(req, res);
   res.redirect('/connexion');
 });
+// ── Mot de passe oublié ────────────────────────────────────
+// Réponse identique que le compte existe ou non (on ne révèle pas qui a un compte).
+// Limite : 3 demandes par adresse et 10 par poste toutes les 15 min.
+const demandesReinit = new Map();
+function tropDeReinit(cle, max) {
+  const now = Date.now();
+  const l = (demandesReinit.get(cle) || []).filter(t => now - t < 15 * 60_000);
+  l.push(now);
+  demandesReinit.set(cle, l);
+  return l.length > max;
+}
+// Le lien contient un jeton : pas de cache, et pas d'adresse transmise à d'autres sites
+const pageSensible = res => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+
+app.get('/mot-de-passe-oublie', (req, res) => res.send(V.motDePasseOublie(false)));
+app.post('/mot-de-passe-oublie', a(async (req, res) => {
+  const email = clip(req.body.email, 120).trim().toLowerCase();
+  if (!email) return res.send(V.motDePasseOublie(false, 'Saisissez votre adresse e-mail.'));
+  if (tropDeReinit('ip:' + req.ip, 10) || tropDeReinit('mail:' + email, 3)) return res.send(V.motDePasseOublie(true));
+
+  const r = await auth.demanderReinitialisation(email);
+  await store.audit({ type: 'demande_reinit', par: email, detail: (r ? 'Lien envoyé' : 'Aucun compte pour cette adresse') + ' — ' + req.ip });
+  if (r) {
+    const lien = `${PUBLIC_URL}/reinitialiser?jeton=${encodeURIComponent(r.jeton)}`;
+    try {
+      await mail.envoyer({
+        to: [r.user.email],
+        subject: '[CET] Réinitialisation de votre mot de passe',
+        text: `Bonjour ${r.user.nom},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce mail.`,
+        html: V.mailReinitialisation(r.user.nom, lien),
+      });
+      await store.audit({ type: 'notification', par: 'système', detail: 'Lien de réinitialisation → ' + r.user.email });
+    } catch (err) {
+      console.error('Mail réinitialisation KO :', err.message);
+      await store.audit({ type: 'erreur_mail', detail: 'Réinitialisation ' + r.user.email + ' : ' + err.message });
+    }
+  }
+  res.send(V.motDePasseOublie(true));
+}));
+
+app.get('/reinitialiser', a(async (req, res) => {
+  pageSensible(res);
+  const jeton = clip(req.query.jeton, 1000);
+  if (!await auth.lireJetonReinit(jeton)) return res.send(V.reinitialiser('', 'Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.', true));
+  res.send(V.reinitialiser(jeton));
+}));
+app.post('/reinitialiser', a(async (req, res) => {
+  pageSensible(res);
+  const jeton = clip(req.body.jeton, 1000);
+  if (req.body.mdp !== req.body.mdp2) return res.send(V.reinitialiser(jeton, 'Les deux mots de passe ne correspondent pas.'));
+  const r = await auth.reinitialiserMotDePasse(jeton, String(req.body.mdp || ''));
+  if (r.erreur) return res.send(V.reinitialiser(jeton, r.erreur, r.expire));
+  await store.audit({ type: 'reinit_mdp', par: r.user.email, detail: req.ip });
+  res.setHeader('Set-Cookie', auth.cookieSession(req, r.token)); // connecté directement
+  res.redirect('/tableau-de-bord');
+}));
+
 app.get('/mot-de-passe', auth.exigerConnexion, (req, res) => res.send(V.motDePasse(req.user, null, req.query.suite)));
 app.post('/mot-de-passe', auth.exigerConnexion, a(async (req, res) => {
   if (req.body.mdp !== req.body.mdp2) return res.send(V.motDePasse(req.user, 'Les deux mots de passe ne correspondent pas.', req.body.suite));

@@ -159,6 +159,7 @@ iframe.pdf{width:100%;height:calc(100vh - 160px);min-height:620px;border:1px sol
 .auth label{display:block;font-weight:600;margin-bottom:14px}
 .auth input{display:block;width:100%;height:40px;margin-top:6px;padding:0 12px;border:1px solid #E2E5EB;border-radius:8px;font:inherit;font-weight:400}
 .auth .btn{width:100%;justify-content:center;height:40px;margin-top:4px}
+.auth .lien{display:block;text-align:center;margin-top:16px;font-size:13px}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.fiche{grid-template-columns:1fr}}
 .mnav{display:none}
 @media(max-width:800px){.side{display:none}.barre form.cherche{display:none}.kpis{grid-template-columns:1fr}.barre{padding:0 16px}main{padding:16px}
@@ -199,7 +200,33 @@ ${erreur ? `<div class="msg err">${esc(erreur)}</div>` : ''}
 <form method="post" action="/connexion"><input type="hidden" name="suite" value="${esc(suite || '')}">
 <label>Adresse e-mail<input type="email" name="email" required autofocus autocomplete="username"></label>
 <label>Mot de passe<input type="password" name="mdp" required autocomplete="current-password"></label>
-<button class="btn">Se connecter</button></form></div></div>`);
+<button class="btn">Se connecter</button></form>
+<a class="lien" href="/mot-de-passe-oublie">Mot de passe oublié ?</a></div></div>`);
+
+// Mot de passe oublié : saisie de l'adresse, puis message identique que le compte existe ou non
+const motDePasseOublie = (envoye, erreur) => layout('Mot de passe oublié', null, `<div class="auth"><img src="/logo.png" alt="Norimagerie">
+<div class="pane"><h1>Mot de passe oublié</h1>
+${envoye
+    ? `<div class="msg ok">Si un compte existe pour cette adresse, un mail vient de lui être envoyé avec un lien pour choisir un nouveau mot de passe.
+Le lien est valable 1 heure. Pensez à regarder dans les courriers indésirables.</div>`
+    : `<p class="sous">Saisissez l'adresse de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+${erreur ? `<div class="msg err">${esc(erreur)}</div>` : ''}
+<form method="post" action="/mot-de-passe-oublie">
+<label>Adresse e-mail<input type="email" name="email" required autofocus autocomplete="username"></label>
+<button class="btn">Recevoir le lien</button></form>`}
+<a class="lien" href="/connexion">Retour à la connexion</a></div></div>`);
+
+// Choix du nouveau mot de passe depuis le lien reçu par mail
+const reinitialiser = (jeton, erreur, expire) => layout('Nouveau mot de passe', null, `<div class="auth"><img src="/logo.png" alt="Norimagerie">
+<div class="pane"><h1>Nouveau mot de passe</h1>
+${erreur ? `<div class="msg err">${esc(erreur)}</div>` : ''}
+${expire ? `<a class="btn" href="/mot-de-passe-oublie">Demander un nouveau lien</a>`
+    : `<p class="sous">Choisissez votre nouveau mot de passe. 10 caractères minimum.</p>
+<form method="post" action="/reinitialiser"><input type="hidden" name="jeton" value="${esc(jeton)}">
+<label>Nouveau mot de passe<input type="password" name="mdp" required minlength="10" autofocus autocomplete="new-password"></label>
+<label>Confirmation<input type="password" name="mdp2" required minlength="10" autocomplete="new-password"></label>
+<button class="btn">Enregistrer le mot de passe</button></form>`}
+<a class="lien" href="/connexion">Retour à la connexion</a></div></div>`);
 
 const motDePasse = (user, erreur, suite) => layout('Mot de passe', null, `<div class="auth"><img src="/logo.png" alt="Norimagerie">
 <div class="pane"><h1>Nouveau mot de passe</h1>
@@ -356,7 +383,7 @@ Jours accordés : <b>${x.joursVerses} versé${x.joursVerses > 1 ? 's' : ''}</b> 
 
 // ── Journal d'activité (audit) ─────────────────────────────
 function journal(user, lignes) {
-  const L = { creation: 'Nouvelle demande', consultation: 'Consultation', decision: 'Décision', connexion: 'Connexion', echec_connexion: 'Échec de connexion', export: 'Export Excel', notification: 'Mail envoyé', erreur_mail: "Échec d'envoi de mail", creation_compte: 'Création de compte' };
+  const L = { creation: 'Nouvelle demande', consultation: 'Consultation', decision: 'Décision', connexion: 'Connexion', echec_connexion: 'Échec de connexion', export: 'Export Excel', notification: 'Mail envoyé', erreur_mail: "Échec d'envoi de mail", creation_compte: 'Création de compte', demande_reinit: 'Mot de passe oublié', reinit_mdp: 'Mot de passe réinitialisé' };
   const rows = lignes.map(l => `<tr style="cursor:default"><td>${esc(dt(l.at))}</td><td>${esc(L[l.type] || l.type)}</td><td>${esc(l.numero || '')}</td><td>${esc(l.par || '')}</td>
     <td>${esc([l.statut && STATUTS[l.statut], l.motif, l.detail].filter(Boolean).join(', '))}</td></tr>`).join('');
   return layout("Journal d'activité", user, `<main>
@@ -408,6 +435,16 @@ ${d.decision.motif ? `<tr><td style="padding:8px 24px;"><table width="100%" cell
 <tr><td style="padding:12px 24px 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef1f6;border-radius:8px;">${mailLignes(d.fields)}</table></td></tr>`);
 }
 
+function mailReinitialisation(nom, lien) {
+  return mailCadre('Réinitialisation de votre mot de passe', `
+<tr><td style="padding:20px 24px 4px;font-size:14px;color:#1a2440;line-height:1.6;">Bonjour ${esc(nom)},<br><br>
+Une demande de nouveau mot de passe a été faite pour votre compte du tableau de bord des demandes CET.
+Cliquez sur le bouton ci-dessous pour choisir votre nouveau mot de passe.</td></tr>
+<tr><td align="center" style="padding:16px 24px 8px;">${mailBouton(lien, 'Choisir un nouveau mot de passe')}</td></tr>
+<tr><td style="padding:8px 24px 24px;font-size:12px;color:#8a94a8;line-height:1.6;">Ce lien est valable 1 heure et ne peut servir qu'une fois.
+Si vous n'êtes pas à l'origine de cette demande, ignorez ce mail : votre mot de passe actuel reste inchangé.</td></tr>`);
+}
+
 // ── Boîte mail de test ─────────────────────────────────────
 function boiteTest(mails, sel) {
   const list = mails.map(m => `<a class="item ${m === sel ? 'on' : ''}" href="?m=${m.id}"><b>${esc(m.subject)}</b><span>À : ${esc(m.to)}<br>${esc(m.date)}</span></a>`).join('')
@@ -426,4 +463,7 @@ iframe{flex:1;border:0;background:#f3f5f9}</style></head><body>
 <aside><h1>Boîte mail de test<small>Aucun mail n'est réellement envoyé</small></h1>${list}</aside><main>${view}</main></body></html>`;
 }
 
-module.exports = { esc, dt, depuis, salaries, salarie, connexion, motDePasse, tableauDeBord, fiche, journal, mailNouvelleDemande, mailConfirmation, mailDecision, boiteTest };
+module.exports = {
+  esc, dt, depuis, salaries, salarie, connexion, motDePasse, motDePasseOublie, reinitialiser, tableauDeBord, fiche, journal,
+  mailNouvelleDemande, mailConfirmation, mailDecision, mailReinitialisation, boiteTest,
+};

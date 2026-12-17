@@ -19,6 +19,9 @@
   exports, mails) avec date/heure et auteur.
 - **Accès** : réservé aux comptes Direction. Mots de passe hachés (jamais stockés en clair), changement obligatoire
   à la 1re connexion, blocage 10 min après 5 échecs, session de 8 h.
+- **Mot de passe oublié** (lien sur la page de connexion) : un mail part depuis la boîte d'envoi CET avec un lien
+  valable 1 h, utilisable une seule fois. Même message affiché que l'adresse ait un compte ou non ;
+  3 demandes max par adresse et 10 par poste toutes les 15 min. Tracé dans le journal.
 
 ## Tester en 1 clic
 

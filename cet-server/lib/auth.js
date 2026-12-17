@@ -99,6 +99,43 @@ async function changerMotDePasse(email, nouveau) {
   return null;
 }
 
+// ── Mot de passe oublié ─────────────────────────────────────
+// Lien signé valable 1 h, sans stockage : il contient l'empreinte du mot de passe actuel,
+// donc il ne sert qu'une fois (dès que le mot de passe change, il devient invalide).
+// Signature distincte de celle des sessions : un lien ne peut pas servir de cookie, et inversement.
+const REINIT_MS = 60 * 60 * 1000;
+const signerReinit = data => crypto.createHmac('sha256', SECRET).update('reinit.' + data).digest('base64url');
+
+async function demanderReinitialisation(email) {
+  email = String(email || '').trim().toLowerCase();
+  const u = (await store.utilisateurs()).find(x => x.email === email);
+  if (!u) return null;
+  const data = Buffer.from(JSON.stringify({ e: u.email, x: Date.now() + REINIT_MS, v: empreinteMdp(u.motDePasse) })).toString('base64url');
+  return { user: u, jeton: data + '.' + signerReinit(data) };
+}
+
+// Renvoie le compte si le lien est valide (signature, délai, mot de passe inchangé), sinon null
+async function lireJetonReinit(jeton) {
+  const [data, sig] = String(jeton || '').split('.');
+  if (!data || !sig) return null;
+  const attendu = Buffer.from(signerReinit(data)), recu = Buffer.from(sig);
+  if (attendu.length !== recu.length || !crypto.timingSafeEqual(attendu, recu)) return null;
+  let p;
+  try { p = JSON.parse(Buffer.from(data, 'base64url').toString()); } catch { return null; }
+  if (!(p.x > Date.now())) return null;
+  const u = (await store.utilisateurs()).find(x => x.email === p.e);
+  return u && empreinteMdp(u.motDePasse) === p.v ? u : null;
+}
+
+async function reinitialiserMotDePasse(jeton, nouveau) {
+  const u = await lireJetonReinit(jeton);
+  if (!u) return { erreur: 'Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.', expire: true };
+  const err = await changerMotDePasse(u.email, nouveau);
+  if (err) return { erreur: err };
+  echecs.delete(u.email); // débloque le compte s'il l'était après trop d'échecs
+  return { user: u, token: await nouveauJeton(u.email) };
+}
+
 // Nouveau jeton après un changement de mot de passe (l'ancien devient invalide)
 async function nouveauJeton(email) {
   const u = (await store.utilisateurs()).find(x => x.email === email);
@@ -131,4 +168,7 @@ function deconnecter(req, res) {
   res.setHeader('Set-Cookie', cookieSession(req, ''));
 }
 
-module.exports = { creerCompte, initialiser, connecter, changerMotDePasse, utilisateurCourant, exigerConnexion, deconnecter, cookieSession, nouveauJeton, SESSION_MS };
+module.exports = {
+  creerCompte, initialiser, connecter, changerMotDePasse, utilisateurCourant, exigerConnexion, deconnecter, cookieSession, nouveauJeton, SESSION_MS,
+  demanderReinitialisation, lireJetonReinit, reinitialiserMotDePasse, REINIT_MS,
+};
