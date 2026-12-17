@@ -1895,6 +1895,38 @@
     el.className = 'send-status visible ' + type;
     el.textContent = msg;
   }
+  // PDF sur une seule page A4 : si le document dépasse un peu la hauteur d'une page,
+  // l'image est réduite (marges blanches sur les côtés) au lieu de déborder sur une page presque vide.
+  async function genererPdf(filename) {
+    const MARGE = 8, A4 = { l: 210, h: 297 };
+    const ratioPage = (A4.h - 2 * MARGE) / (A4.l - 2 * MARGE);
+    const travail = html2pdf()
+      .set({
+        margin: MARGE,
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      })
+      .from(document.querySelector('.print-doc'))
+      .toCanvas();
+    const rendu = await travail.get('canvas');
+    const largeurUnePage = Math.ceil(rendu.height / ratioPage);
+    // Jusqu'à ~30 % de réduction on tient sur une page ; au-delà, pagination normale (texte resté lisible)
+    if (largeurUnePage > rendu.width && largeurUnePage <= rendu.width * 1.43) {
+      const ajuste = document.createElement('canvas');
+      ajuste.width = largeurUnePage;
+      ajuste.height = rendu.height;
+      const ctx = ajuste.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, ajuste.width, ajuste.height);
+      ctx.drawImage(rendu, Math.floor((largeurUnePage - rendu.width) / 2), 0);
+      return travail.set({ canvas: ajuste }).toPdf().outputPdf('datauristring');
+    }
+    return travail.toPdf().outputPdf('datauristring');
+  }
+
   let envoiEnCours = false, dernierEnvoi = null; // évite les doubles soumissions
   async function envoyerDemandeAuto() {
     if (!lastMail) return;
@@ -1913,17 +1945,7 @@
       if (typeof html2pdf === 'undefined') throw new Error('html2pdf indisponible');
       const nom = (document.getElementById('nom').value.trim() || 'salarie').toUpperCase();
       const filename = 'Demande-CET-' + nom + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
-      const dataUri = await html2pdf()
-        .set({
-          margin: 8,
-          filename: filename,
-          image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'] }
-        })
-        .from(document.querySelector('.print-doc'))
-        .outputPdf('datauristring');
+      const dataUri = await genererPdf(filename);
 
       const res = await fetch('/api/demande', {
         method: 'POST',
