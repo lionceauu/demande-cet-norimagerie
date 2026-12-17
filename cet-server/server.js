@@ -99,7 +99,7 @@ app.post('/api/demande', a(async (req, res) => {
   try {
     await mail.envoyer({
       to: MAIL_TO,
-      subject: `[CET] ${d.numero} – ${d.type} – ${d.demandeur}`,
+      subject: `[CET] ${d.type === 'Utilisation' ? "Demande d'utilisation" : 'Demande de versement'} n° ${d.numero}, ${d.demandeur}`,
       text: `Nouvelle demande ${d.numero} (${d.type}) de ${d.demandeur}, reçue le ${V.dt(d.creeLe)}.\nTraiter : ${lien}`,
       html: V.mailNouvelleDemande(d, lien),
       attachments: [{ name: pdfName, content: pdf, url: `/boite-test/pdf/${d.id}` }],

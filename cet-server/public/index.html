@@ -911,6 +911,50 @@
   </style>
 <script src="/vendor/html2pdf.bundle.min.js"></script>
 <style>
+  /* ── Document PDF : sobre et lisible à l'impression (textes foncés, pas d'emojis ni de dégradés) ── */
+  .print-doc { font-family: Arial, Helvetica, sans-serif; color: #1F2633; }
+  .print-header { background: #fff; border-bottom: 3px solid #22357A; padding: 1.25rem 2rem; }
+  .print-header .ph-logo-wrap { background: none; padding: 0; border-radius: 0; }
+  .print-header .ph-ref { color: #5A6375; font-size: .8rem; letter-spacing: 0; }
+  .print-stripe { display: none; }
+  .print-title-block { display: block; background: #fff; border-bottom: 1px solid #DDE1E8; padding: 1.1rem 2rem; }
+  .print-title-block .ptb-num { display: block; background: none; color: #5A6375; padding: 0; border-radius: 0;
+    font-size: .75rem; font-weight: 700; letter-spacing: .5px; margin-bottom: .3rem; }
+  .print-title-block h2 { color: #1F2633; font-size: 1.3rem; }
+  .doc-section-title { color: #22357A; font-size: .85rem; letter-spacing: .4px; border-bottom: 1px solid #22357A; }
+  .doc-section-title svg { display: none; }
+  .doc-label { color: #5A6375; font-size: .78rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .doc-value { color: #1F2633; font-size: .95rem; font-weight: 700; border-bottom: 1px solid #DDE1E8; }
+  .days-highlight { background: #F2F4F7; border: 1px solid #DDE1E8; border-left: 4px solid #22357A; border-radius: 0; }
+  .days-highlight .dh-num { color: #22357A; font-weight: 700; }
+  .days-highlight .dh-info strong { color: #1F2633; }
+  .days-highlight .dh-info span { color: #5A6375; font-size: .85rem; }
+  .days-highlight .dh-badge { background: #fff; border: 1px solid #1E6B3F; color: #1E6B3F; border-radius: 3px;
+    font-size: .78rem; text-transform: none; letter-spacing: 0; }
+  .sig-block { border: 1px solid #9AA2B1; border-radius: 0; }
+  .sig-title { color: #22357A; font-size: .85rem; text-transform: none; letter-spacing: 0; }
+  .sig-name { color: #1F2633; }
+  .sig-date-label { color: #5A6375; font-size: .8rem; }
+  .sig-line { background: #1F2633; height: 1px; }
+  .decision-block { border: 1px solid #9AA2B1; border-radius: 0; }
+  .decision-head { background: #22357A; font-size: .9rem; text-transform: none; letter-spacing: 0; }
+  .decision-head svg { display: none; }
+  .decision-opt, .decision-opt.accept, .decision-opt.refuse { background: #fff; border-radius: 0; }
+  .decision-opt.accept { border-color: #1E6B3F; }
+  .decision-opt.refuse { border-color: #A3241C; }
+  .decision-checkbox { border-radius: 2px; }
+  .decision-opt.accept .decision-checkbox { border-color: #1E6B3F; }
+  .decision-opt.refuse .decision-checkbox { border-color: #A3241C; }
+  .decision-opt.accept .do-label { color: #1E6B3F; }
+  .decision-opt.refuse .do-label { color: #A3241C; }
+  .decision-opt .do-sub { color: #5A6375; font-size: .78rem; }
+  .decision-motif .dm-label, .decision-sign .ds-label { color: #5A6375; font-size: .8rem; text-transform: none; letter-spacing: 0; }
+  .decision-motif .dm-line { border-bottom: 1px solid #9AA2B1; }
+  .decision-sign .ds-line { border-bottom: 1px solid #1F2633; }
+  .legal-note { background: #F2F4F7; border-left: 3px solid #22357A; border-radius: 0; color: #1F2633; font-size: .8rem; }
+  .print-doc-footer { background: #fff; color: #5A6375; font-size: .75rem; }
+  .print-doc-footer strong { color: #1F2633; }
+
   .send-status { display:none; margin:0 0 1rem; padding:.85rem 1rem; border-radius:10px; font-size:.88rem; font-weight:500; }
   .send-status.visible { display:block; }
   .send-status.pending { background:#eef6fb; color:#2F5597; border:1px solid #c9e3f2; }
@@ -1331,7 +1375,7 @@
             <strong id="dh-title">Jour(s) ouvré(s) à verser sur le CET</strong>
             <span id="dh-sub">—</span>
           </div>
-          <div class="dh-badge" id="dh-badge">✔ Dans le quota</div>
+          <div class="dh-badge" id="dh-badge">Dans le plafond annuel</div>
         </div>
 
         <!-- Section identité -->
@@ -1412,7 +1456,7 @@
           <div class="sig-grid" style="grid-template-columns: 1fr;">
             <!-- Signature salarié -->
             <div class="sig-block">
-              <div class="sig-title">🖊 Signature du salarié</div>
+              <div class="sig-title">Signature du salarié</div>
               <div class="sig-name" id="sig-name">—</div>
               <div style="flex:1;"></div>
               <div class="sig-date-label">Date et signature :</div>
@@ -1431,14 +1475,14 @@
                 <div class="decision-opt accept">
                   <span class="decision-checkbox"></span>
                   <div>
-                    <div class="do-label">✔ Demande acceptée</div>
+                    <div class="do-label">Demande acceptée</div>
                     <div class="do-sub">La demande est validée.</div>
                   </div>
                 </div>
                 <div class="decision-opt refuse">
                   <span class="decision-checkbox"></span>
                   <div>
-                    <div class="do-label">✘ Demande refusée</div>
+                    <div class="do-label">Demande refusée</div>
                     <div class="do-sub">Préciser le motif du refus ci-dessous.</div>
                   </div>
                 </div>
@@ -1464,7 +1508,7 @@
           </div>
 
           <div class="legal-note" id="legal-note-retrait">
-            ℹ️ La Direction statue sur cette demande (acceptation ou refus motivé) dans le bloc ci-dessus. Une copie du document est conservée par la Direction.
+            La Direction statue sur cette demande (acceptation ou refus motivé) dans le bloc ci-dessus. Une copie du document est conservée par la Direction.
           </div>
 
         </div>
@@ -1473,7 +1517,7 @@
 
       <!-- Pied du document -->
       <div class="print-doc-footer">
-        <div>Norimagerie SC — Direction</div>
+        <div>Norimagerie SC, Direction</div>
         <div>Document généré le <span id="doc-gen-date"></span></div>
       </div>
 
@@ -1853,8 +1897,8 @@
     // Méta + horodatage (date, heure, demandeur)
     const heureStr = now.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
     const horodatage = dateStr + ' à ' + heureStr;
-    document.getElementById('doc-date-print').textContent = horodatage + ' — par ' + (fullName || '—');
-    document.getElementById('doc-gen-date').textContent   = horodatage + ' — demandeur : ' + (fullName || '—');
+    document.getElementById('doc-date-print').textContent = horodatage + ', par ' + (fullName || '—');
+    document.getElementById('doc-gen-date').textContent   = horodatage + ', demandeur : ' + (fullName || '—');
 
     // Données de la demande (envoyées au serveur pour le mail)
     const champs = [

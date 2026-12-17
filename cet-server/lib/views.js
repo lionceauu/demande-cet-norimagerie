@@ -392,56 +392,77 @@ function journal(user, lignes) {
 }
 
 // ── Mails ──────────────────────────────────────────────────
+// Mise en page en tableaux + styles en ligne : seule façon fiable d'avoir le même rendu dans Outlook
+// (Word sous le capot), Outlook web et les mobiles. Logo intégré au mail (cid:), donc affiché sans
+// « télécharger les images ». Police Arial partout : présente sur tous les postes, rendu net.
+const LOGO_CID = 'logo-norimagerie';
+const F = 'font-family:Arial,Helvetica,sans-serif;';
+const C = { texte: '#1F2633', doux: '#5A6375', trait: '#DDE1E8', fond: '#F2F4F7', marine: '#22357A' };
+const typeDemande = t => t === 'Utilisation' ? "Demande d'utilisation" : 'Demande de versement';
+
 function mailCadre(titre, contenu) {
-  return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f3f5f9;font-family:Segoe UI,Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9;padding:24px 0;"><tr><td align="center">
-<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e3e8f0;">
-<tr><td style="background:#22357A;padding:16px 24px;color:#ffffff;">
-<div style="font-size:13px;color:#A9B6E0;">Norimagerie, demandes CET</div>
-<div style="font-size:19px;font-weight:600;margin-top:2px;">${esc(titre)}</div></td></tr>
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body,table,td,a,div,p,span{font-family:Arial,Helvetica,sans-serif}</style></head>
+<body style="margin:0;padding:0;background:${C.fond};${F}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.fond}" style="background:${C.fond};"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:600px;max-width:600px;background:#ffffff;border:1px solid ${C.trait};">
+<tr><td style="padding:22px 28px 18px;border-bottom:3px solid ${C.marine};">
+<img src="cid:${LOGO_CID}" width="140" height="54" alt="Norimagerie" style="display:block;border:0;width:140px;height:54px;"></td></tr>
+<tr><td style="padding:22px 28px 6px;${F}font-size:20px;line-height:26px;font-weight:bold;color:${C.texte};">${esc(titre)}</td></tr>
 ${contenu}
-<tr><td style="background:#f8f9fc;padding:12px 24px;font-size:11px;color:#8a94a8;">Message automatique, merci de ne pas y répondre.</td></tr>
+<tr><td style="padding:14px 28px;border-top:1px solid ${C.trait};${F}font-size:12px;line-height:18px;color:${C.doux};">
+Norimagerie, gestion des demandes CET. Message automatique, merci de ne pas y répondre.</td></tr>
 </table></td></tr></table></body></html>`;
 }
-const mailBouton = (lien, texte) => `<a href="${esc(lien)}" target="_blank" style="display:inline-block;background:#22357A;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 24px;border-radius:4px;">${esc(texte)}</a>`;
-const mailLignes = fields => fields.map(f => `<tr><td style="padding:8px 12px;border-bottom:1px solid #eef1f6;color:#6b7a99;font-size:13px;width:38%;">${esc(f.label)}</td>
-<td style="padding:8px 12px;border-bottom:1px solid #eef1f6;color:#1a2440;font-size:14px;font-weight:600;">${esc(f.value)}</td></tr>`).join('');
+// Bouton « bulletproof » : la couleur est sur la cellule, Outlook classique l'affiche donc bien
+const mailBouton = (lien, texte) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="${C.marine}" style="background:${C.marine};padding:12px 26px;">
+<a href="${esc(lien)}" target="_blank" style="${F}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block;">${esc(texte)}</a></td></tr></table>`;
+const mailTexte = html => `<tr><td style="padding:10px 28px;${F}font-size:15px;line-height:23px;color:${C.texte};">${html}</td></tr>`;
+// Récapitulatif : les champs vides (« — ») ne sont pas affichés
+const mailLignes = fields => `<tr><td style="padding:10px 28px 6px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${C.trait};">
+${fields.filter(f => String(f.value ?? '').trim() && f.value !== '—').map(f => `<tr>
+<td valign="top" width="38%" style="padding:9px 12px 9px 0;border-bottom:1px solid ${C.trait};${F}font-size:14px;line-height:20px;color:${C.doux};">${esc(f.label)}</td>
+<td valign="top" style="padding:9px 0;border-bottom:1px solid ${C.trait};${F}font-size:14px;line-height:20px;color:${C.texte};font-weight:bold;">${esc(f.value)}</td></tr>`).join('')}
+</table></td></tr>`;
 
 function mailNouvelleDemande(d, lien) {
-  return mailCadre(`Nouvelle demande ${d.numero} — ${d.type}`, `
-<tr><td style="padding:16px 24px 4px;"><table width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8;border-radius:4px;">
-<tr><td style="padding:12px 14px;color:#1B2236;font-size:14px;">Reçue le <strong>${esc(dt(d.creeLe))}</strong>, envoyée par <strong>${esc(d.demandeur)}</strong>.</td></tr></table></td></tr>
-<tr><td style="padding:12px 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef1f6;border-radius:8px;">${mailLignes(d.fields)}</table></td></tr>
-<tr><td align="center" style="padding:8px 24px 24px;">${mailBouton(lien, 'Traiter la demande')}
-<div style="font-size:12px;color:#8a94a8;margin-top:10px;">La feuille de demande est jointe en PDF. Une connexion est demandée pour la traiter.</div></td></tr>`);
+  return mailCadre(`${typeDemande(d.type)} n° ${d.numero}`, `
+${mailTexte(`Bonjour,<br>Une nouvelle demande a été déposée par <strong>${esc(d.demandeur)}</strong> le ${esc(dt(d.creeLe))}.`)}
+${mailLignes(d.fields)}
+<tr><td style="padding:18px 28px 6px;">${mailBouton(lien, 'Traiter la demande')}</td></tr>
+<tr><td style="padding:4px 28px 24px;${F}font-size:13px;line-height:19px;color:${C.doux};">La feuille de demande est jointe en PDF. Une connexion au tableau de bord est demandée pour la traiter.</td></tr>`);
 }
 
 function mailConfirmation(d) {
-  return mailCadre(`Demande ${d.numero} bien reçue`, `
-<tr><td style="padding:20px 24px 4px;font-size:14px;color:#1a2440;line-height:1.6;">Bonjour,<br><br>
-Votre demande de <strong>${esc(d.type.toLowerCase())}</strong> CET a bien été enregistrée le ${esc(dt(d.creeLe))}
-sous le n° <strong>${esc(d.numero)}</strong>. Elle a été transmise à la Direction, qui vous fera connaître sa décision par mail.</td></tr>
-<tr><td style="padding:12px 24px 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef1f6;border-radius:8px;">${mailLignes(d.fields)}</table></td></tr>`);
+  return mailCadre(`Votre demande n° ${d.numero} a bien été reçue`, `
+${mailTexte(`Bonjour,<br><br>Votre ${esc(typeDemande(d.type).toLowerCase())} CET a été enregistrée le ${esc(dt(d.creeLe))}
+sous le n° <strong>${esc(d.numero)}</strong>. Elle a été transmise à la Direction, qui vous informera de sa décision par mail.`)}
+${mailLignes(d.fields)}
+<tr><td style="padding:0 0 18px;"></td></tr>`);
 }
 
 function mailDecision(d) {
   const ok = d.statut === 'acceptee';
-  return mailCadre(`Votre demande ${d.numero} a été ${ok ? 'acceptée' : 'refusée'}`, `
-<tr><td style="padding:20px 24px 4px;font-size:14px;color:#1a2440;line-height:1.6;">Bonjour,<br><br>
-Votre demande de <strong>${esc(d.type.toLowerCase())}</strong> CET n° <strong>${esc(d.numero)}</strong>, envoyée le ${esc(dt(d.creeLe))},
-a été <strong style="color:${ok ? '#1e7a46' : '#b3261e'}">${ok ? 'acceptée' : 'refusée'}</strong> par ${esc(d.decision.par)} le ${esc(dt(d.decision.le))}.</td></tr>
-${d.decision.motif ? `<tr><td style="padding:8px 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="background:${ok ? '#e3f6ea' : '#fde8e7'};border-radius:8px;">
-<tr><td style="padding:12px 14px;font-size:14px;color:#1a2440;"><strong>Commentaire de la Direction :</strong> ${esc(d.decision.motif)}</td></tr></table></td></tr>` : ''}
-<tr><td style="padding:12px 24px 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef1f6;border-radius:8px;">${mailLignes(d.fields)}</table></td></tr>`);
+  const couleur = ok ? '#1E6B3F' : '#A3241C';
+  return mailCadre(`Votre demande n° ${d.numero} a été ${ok ? 'acceptée' : 'refusée'}`, `
+${mailTexte(`Bonjour,<br><br>Votre ${esc(typeDemande(d.type).toLowerCase())} CET n° <strong>${esc(d.numero)}</strong>, envoyée le ${esc(dt(d.creeLe))},
+a été <strong style="color:${couleur};">${ok ? 'acceptée' : 'refusée'}</strong> par ${esc(d.decision.par)} le ${esc(dt(d.decision.le))}.`)}
+${d.decision.motif ? `<tr><td style="padding:8px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="border-left:3px solid ${couleur};background:${C.fond};padding:12px 14px;${F}font-size:14px;line-height:21px;color:${C.texte};">
+<strong>${ok ? 'Commentaire' : 'Motif du refus'} :</strong> ${esc(d.decision.motif)}</td></tr></table></td></tr>` : ''}
+${mailLignes(d.fields)}
+<tr><td style="padding:0 0 18px;"></td></tr>`);
 }
 
 function mailReinitialisation(nom, lien) {
   return mailCadre('Réinitialisation de votre mot de passe', `
-<tr><td style="padding:20px 24px 4px;font-size:14px;color:#1a2440;line-height:1.6;">Bonjour ${esc(nom)},<br><br>
-Une demande de nouveau mot de passe a été faite pour votre compte du tableau de bord des demandes CET.
-Cliquez sur le bouton ci-dessous pour choisir votre nouveau mot de passe.</td></tr>
-<tr><td align="center" style="padding:16px 24px 8px;">${mailBouton(lien, 'Choisir un nouveau mot de passe')}</td></tr>
-<tr><td style="padding:8px 24px 24px;font-size:12px;color:#8a94a8;line-height:1.6;">Ce lien est valable 1 heure et ne peut servir qu'une fois.
+${mailTexte(`Bonjour ${esc(nom)},<br><br>Une demande de nouveau mot de passe a été faite pour votre compte du tableau de bord des demandes CET.
+Cliquez sur le bouton ci-dessous pour choisir votre nouveau mot de passe.`)}
+<tr><td style="padding:16px 28px 6px;">${mailBouton(lien, 'Choisir un nouveau mot de passe')}</td></tr>
+<tr><td style="padding:8px 28px 24px;${F}font-size:13px;line-height:19px;color:${C.doux};">Ce lien est valable 1 heure et ne peut servir qu'une fois.
 Si vous n'êtes pas à l'origine de cette demande, ignorez ce mail : votre mot de passe actuel reste inchangé.</td></tr>`);
 }
 
@@ -464,6 +485,6 @@ iframe{flex:1;border:0;background:#f3f5f9}</style></head><body>
 }
 
 module.exports = {
-  esc, dt, depuis, salaries, salarie, connexion, motDePasse, motDePasseOublie, reinitialiser, tableauDeBord, fiche, journal,
+  LOGO_CID, esc, dt, depuis, salaries, salarie, connexion, motDePasse, motDePasseOublie, reinitialiser, tableauDeBord, fiche, journal,
   mailNouvelleDemande, mailConfirmation, mailDecision, mailReinitialisation, boiteTest,
 };

@@ -69,6 +69,11 @@ async function graphToken() {
   return token.value;
 }
 
+// Logo Norimagerie intégré aux mails (référencé dans le HTML par cid:logo-norimagerie)
+const LOGO_CID = 'logo-norimagerie';
+const LOGO = fs.readFileSync(path.join(__dirname, '..', 'public', 'logo.png'));
+const avecLogo = html => String(html || '').includes('cid:' + LOGO_CID);
+
 const destinataires = l => (l || []).filter(Boolean).map(a => ({ emailAddress: { address: a } }));
 
 async function envoyerEmailGraph({ to, cc, bcc, subject, html, attachments }) {
@@ -86,9 +91,13 @@ async function envoyerEmailGraph({ to, cc, bcc, subject, html, attachments }) {
         bccRecipients: destinataires(bcc),
         attachments: (attachments || []).map(a => ({
           '@odata.type': '#microsoft.graph.fileAttachment',
-          name: a.name, contentType: 'application/pdf',
+          name: a.name, contentType: a.contentType || 'application/pdf',
           contentBytes: a.content.toString('base64'),
-        })),
+        })).concat(avecLogo(html) ? [{
+          '@odata.type': '#microsoft.graph.fileAttachment',
+          name: 'logo-norimagerie.png', contentType: 'image/png', isInline: true, contentId: LOGO_CID,
+          contentBytes: LOGO.toString('base64'),
+        }] : []),
       },
       saveToSentItems: false,
     }),
@@ -107,11 +116,13 @@ async function envoyer(m) {
   if (MODE === 'smtp') return smtp.sendMail({
     from: FROM, to: m.to.join(','), cc: (m.cc || []).join(','), bcc: (m.bcc || []).join(','),
     subject: m.subject, text: m.text, html: m.html,
-    attachments: (m.attachments || []).map(a => ({ filename: a.name, content: a.content, contentType: 'application/pdf' })),
+    attachments: (m.attachments || []).map(a => ({ filename: a.name, content: a.content, contentType: a.contentType || 'application/pdf' }))
+      .concat(avecLogo(m.html) ? [{ filename: 'logo-norimagerie.png', content: LOGO, contentType: 'image/png', cid: LOGO_CID }] : []),
   });
   // mode test
   fs.writeFileSync(path.join(TEST_DIR, Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.json'), JSON.stringify({
-    from: FROM, to: m.to.join(', '), subject: m.subject, html: m.html,
+    from: FROM, to: m.to.join(', '), subject: m.subject,
+    html: String(m.html || '').split('cid:' + LOGO_CID).join('data:image/png;base64,' + LOGO.toString('base64')),
     date: new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }),
     attachments: (m.attachments || []).map(a => ({ name: a.name, url: a.url })),
   }));
