@@ -417,7 +417,7 @@ Norimagerie, gestion des demandes CET. Message automatique, merci de ne pas y r�
 // Bouton « bulletproof » : la couleur est sur la cellule, Outlook classique l'affiche donc bien
 const mailBouton = (lien, texte) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td bgcolor="${C.marine}" style="background:${C.marine};padding:12px 26px;">
-<a href="${esc(lien)}" target="_blank" style="${F}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block;">${esc(texte)}</a></td></tr></table>`;
+<a href="${esc(lien)}" target="_blank" style="${F}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block;"><span style="color:#ffffff;">${esc(texte)}</span></a></td></tr></table>`;
 const mailTexte = html => `<tr><td style="padding:10px 28px;${F}font-size:15px;line-height:23px;color:${C.texte};">${html}</td></tr>`;
 // Récapitulatif : les champs vides (« — ») ne sont pas affichés
 const mailLignes = fields => `<tr><td style="padding:10px 28px 6px;">

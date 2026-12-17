@@ -19,7 +19,11 @@ const V = require('./lib/views');
 
 const PORT = process.env.PORT || 3000;
 const TEST = mail.MODE === 'test';
-const PUBLIC_URL = (process.env.PUBLIC_URL || (TEST ? `http://localhost:${PORT}` : `http://${os.hostname()}:${PORT}`)).replace(/\/$/, '');
+// Adresse des liens dans les mails : PUBLIC_URL, sinon sur Vercel l'adresse de production du projet
+// (fournie par Vercel), sinon le nom du PC (installation sur un poste Windows).
+const PUBLIC_URL = (process.env.PUBLIC_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+  || (TEST ? `http://localhost:${PORT}` : `http://${os.hostname()}:${PORT}`)).replace(/\/$/, '');
 const MAIL_TO = (process.env.MAIL_TO || 'vfdeux@norimagerie.com,mpchenal@norimagerie.com').split(',').map(s => s.trim()).filter(Boolean);
 const clip = (s, n) => String(s ?? '').slice(0, n);
 const suiteSure = s => (typeof s === 'string' && s.startsWith('/') && !s.startsWith('//') ? s : '/tableau-de-bord');
@@ -48,6 +52,12 @@ function tropDeDemandes(ip) {
   return l.length > 5;
 }
 const refus = (res, code, message) => res.status(code).json({ ok: false, message });
+const { waitUntil } = require('@vercel/functions');
+const enArrierePlan = p => {
+  const tache = Promise.resolve(p).catch(err => console.error('Tâche de fond KO :', err.message));
+  if (process.env.VERCEL) waitUntil(tache);
+  return tache;
+};
 
 app.post('/api/demande', a(async (req, res) => {
   const b = req.body || {};
@@ -95,39 +105,37 @@ app.post('/api/demande', a(async (req, res) => {
   const pdfName = `${d.numero}_${d.demandeur}`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_') + '.pdf';
   const lien = `${PUBLIC_URL}/demande/${d.id}`;
 
-  // 1. Notification Direction (avec PDF)
-  try {
-    await mail.envoyer({
-      to: MAIL_TO,
-      subject: `[CET] ${d.type === 'Utilisation' ? "Demande d'utilisation" : 'Demande de versement'} n° ${d.numero}, ${d.demandeur}`,
-      text: `Nouvelle demande ${d.numero} (${d.type}) de ${d.demandeur}, reçue le ${V.dt(d.creeLe)}.\nTraiter : ${lien}`,
-      html: V.mailNouvelleDemande(d, lien),
-      attachments: [{ name: pdfName, content: pdf, url: `/boite-test/pdf/${d.id}` }],
-    });
+  // Les deux mails partent en même temps et en arrière-plan : le salarié a sa réponse dès que la demande
+  // est enregistrée, sans attendre Office 365. Sur Vercel, waitUntil garde la fonction active jusqu'à
+  // la fin des envois. Un échec de mail ne fait pas échouer la demande (visible dans le tableau de bord).
+  const mailDirection = mail.envoyer({
+    to: MAIL_TO,
+    subject: `[CET] ${d.type === 'Utilisation' ? "Demande d'utilisation" : 'Demande de versement'} n° ${d.numero}, ${d.demandeur}`,
+    text: `Nouvelle demande ${d.numero} (${d.type}) de ${d.demandeur}, reçue le ${V.dt(d.creeLe)}.\nTraiter : ${lien}`,
+    html: V.mailNouvelleDemande(d, lien),
+    attachments: [{ name: pdfName, content: pdf, url: `/boite-test/pdf/${d.id}` }],
+  }).then(async () => {
     await store.ajouterEvenement(d.id, { type: 'notification', detail: 'Direction notifiée par mail', par: MAIL_TO.join(', ') });
     await store.audit({ type: 'notification', id: d.id, numero: d.numero, par: 'système', detail: 'Mail Direction' });
-  } catch (err) {
-    // La demande reste enregistrée et visible dans le tableau de bord
+  }, async err => {
     console.error('Mail Direction KO :', err.message);
     await store.ajouterEvenement(d.id, { type: 'erreur', detail: "Échec de l'envoi du mail à la Direction" });
     await store.audit({ type: 'erreur_mail', id: d.id, numero: d.numero, detail: err.message });
-  }
+  });
 
-  // 2. Accusé de réception au salarié (un échec ne fait pas échouer la demande)
-  if (CONFIRMATION_SALARIE) {
-    try {
-      await mail.envoyer({
-        to: [d.email],
-        subject: `[CET] Votre demande ${d.numero} a bien été reçue`,
-        text: `Votre demande ${d.numero} (${d.type}, ${d.jours} jour(s)) a bien été reçue le ${V.dt(d.creeLe)}. Vous recevrez la décision de la Direction par mail.`,
-        html: V.mailConfirmation(d),
-      });
-      await store.ajouterEvenement(d.id, { type: 'notification', detail: 'Accusé de réception envoyé au salarié', par: d.email });
-    } catch (err) {
+  const mailSalarie = !CONFIRMATION_SALARIE ? null : mail.envoyer({
+    to: [d.email],
+    subject: `[CET] Votre demande ${d.numero} a bien été reçue`,
+    text: `Votre demande ${d.numero} (${d.type}, ${d.jours} jour(s)) a bien été reçue le ${V.dt(d.creeLe)}. Vous recevrez la décision de la Direction par mail.`,
+    html: V.mailConfirmation(d),
+  }).then(
+    () => store.ajouterEvenement(d.id, { type: 'notification', detail: 'Accusé de réception envoyé au salarié', par: d.email }),
+    err => {
       console.error('Mail confirmation salarié KO :', err.message);
-      await store.audit({ type: 'erreur_mail', id: d.id, numero: d.numero, detail: 'Confirmation salarié : ' + err.message });
-    }
-  }
+      return store.audit({ type: 'erreur_mail', id: d.id, numero: d.numero, detail: 'Confirmation salarié : ' + err.message });
+    });
+
+  enArrierePlan(Promise.all([mailDirection, mailSalarie]));
 
   console.log(`[${V.dt(d.creeLe)}] ${d.numero} – ${d.type} – ${d.demandeur}`);
   res.json({ ok: true, numero: d.numero, message: `Demande n° ${d.numero} enregistrée.` });

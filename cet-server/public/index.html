@@ -955,6 +955,27 @@
   .print-doc-footer { background: #fff; color: #5A6375; font-size: .75rem; }
   .print-doc-footer strong { color: #1F2633; }
 
+  /* ── Fenêtre de confirmation et écran d'envoi ── */
+  .modal-fond { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(18,20,64,.55); }
+  .modal-fond.visible { display: flex; }
+  .modal { background: #fff; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.25); font-family: Arial, Helvetica, sans-serif; color: #1F2633; }
+  .modal h2 { font-size: 1.2rem; margin: 0; padding: 20px 24px 6px; color: #1F2633; }
+  .modal .modal-intro { padding: 0 24px 12px; font-size: .92rem; color: #5A6375; line-height: 1.5; }
+  .modal table { width: calc(100% - 48px); margin: 0 24px; border-collapse: collapse; font-size: .92rem; }
+  .modal td { padding: 8px 0; border-bottom: 1px solid #DDE1E8; vertical-align: top; }
+  .modal td:first-child { color: #5A6375; width: 40%; padding-right: 12px; }
+  .modal td:last-child { font-weight: 700; }
+  .modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 20px 24px; flex-wrap: wrap; }
+  .envoi-boite { background: #fff; border-radius: 8px; padding: 32px 36px; max-width: 420px; text-align: center;
+    font-family: Arial, Helvetica, sans-serif; color: #1F2633; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  .envoi-boite strong { display: block; font-size: 1.1rem; margin-top: 18px; }
+  .envoi-boite p { margin-top: 8px; font-size: .92rem; color: #5A6375; line-height: 1.5; }
+  .spinner { width: 44px; height: 44px; margin: 0 auto; border: 4px solid #DDE1E8; border-top-color: #22357A;
+    border-radius: 50%; animation: tourne .8s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  @media print { .modal-fond { display: none !important; } }
   .send-status { display:none; margin:0 0 1rem; padding:.85rem 1rem; border-radius:10px; font-size:.88rem; font-weight:500; }
   .send-status.visible { display:block; }
   .send-status.pending { background:#eef6fb; color:#2F5597; border:1px solid #c9e3f2; }
@@ -1314,11 +1335,10 @@
   <div class="page">
 
     <!-- Bannière de succès -->
-    <div class="preview-success-banner">
-      <span class="icon">🎉</span>
+    <div class="preview-success-banner" id="banniere-envoyee" style="display:none">
       <div>
-        <strong>Demande générée avec succès !</strong>
-        <span>Votre demande est transmise automatiquement par mail à la Direction. Imprimez ce document, signez-le et remettez-le à la Direction, qui statuera sur votre demande (acceptation ou refus).</span>
+        <strong>Demande envoyée</strong>
+        <span>Votre demande a été transmise par mail à la Direction. Imprimez ce document, signez-le et remettez-le à la Direction, qui statuera sur votre demande (acceptation ou refus).</span>
       </div>
     </div>
 
@@ -1330,6 +1350,10 @@
       <button class="btn btn-outline" onclick="backToForm()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
         Modifier
+      </button>
+      <button class="btn btn-primary" id="btn-envoyer" onclick="ouvrirConfirmation()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        Envoyer la demande
       </button>
       <button class="btn btn-print" onclick="window.print()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
@@ -1942,7 +1966,11 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     // Envoi automatique (PDF + récap) à la Direction dès la génération
-    envoyerDemandeAuto();
+    // Nouveau document : bouton d'envoi visible, bannière « envoyée » masquée tant que ce n'est pas fait
+    document.getElementById('banniere-envoyee').style.display = 'none';
+    document.getElementById('btn-envoyer').style.display = '';
+    document.getElementById('send-status').className = 'send-status';
+    ouvrirConfirmation();
   });
 
   /* ── Envoi par mail (Directrice + RAF) ───────────────────── */
@@ -1956,6 +1984,35 @@
     window.location.href = 'mailto:' + MAIL_DESTINATAIRES.join(',')
       + '?subject=' + encodeURIComponent(lastMail.subject)
       + '&body=' + encodeURIComponent(lastMail.body);
+  }
+
+  /* ── Vérification avant envoi ────────────────────────────── */
+  function ouvrirConfirmation() {
+    if (!lastMail) return;
+    const lignes = [['Type de demande', lastMail.type === 'Utilisation' ? 'Utilisation du CET' : 'Versement sur le CET']]
+      .concat(lastMail.fields.filter(f => f.value && f.value !== '—').map(f => [f.label, f.value]))
+      .concat([['Adresse e-mail', document.getElementById('email').value.trim()]]);
+    const corps = document.getElementById('modal-recap');
+    corps.innerHTML = '';
+    lignes.forEach(([l, v]) => {
+      const tr = document.createElement('tr');
+      [l, v].forEach(x => { const td = document.createElement('td'); td.textContent = x; tr.appendChild(td); });
+      corps.appendChild(tr);
+    });
+    document.getElementById('modal-confirmation').classList.add('visible');
+    document.getElementById('btn-confirmer').focus();
+  }
+  function fermerConfirmation() { document.getElementById('modal-confirmation').classList.remove('visible'); }
+  function modifierSaisie() { fermerConfirmation(); backToForm(); }
+  function confirmerEnvoi() { fermerConfirmation(); envoyerDemandeAuto(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerConfirmation(); });
+
+  // Pendant l'envoi : écran d'attente + alerte si l'on tente de quitter la page
+  const empecherDepart = e => { e.preventDefault(); e.returnValue = ''; };
+  function ecranEnvoi(actif) {
+    document.getElementById('ecran-envoi').classList.toggle('visible', actif);
+    if (actif) window.addEventListener('beforeunload', empecherDepart);
+    else window.removeEventListener('beforeunload', empecherDepart);
   }
 
   /* ── Envoi automatique au serveur (PDF joint) ────────────── */
@@ -1974,6 +2031,7 @@
       return;
     }
     envoiEnCours = true;
+    ecranEnvoi(true);
     const btn = document.getElementById('btn-submit');
     if (btn) btn.disabled = true;
     setSendStatus('pending', 'Envoi de votre demande à la Direction…');
@@ -2021,12 +2079,15 @@
         throw new Error(data.message || 'HTTP ' + res.status);
       }
       dernierEnvoi = { empreinte: empreinte, numero: data.numero };
+      document.getElementById('banniere-envoyee').style.display = '';
+      document.getElementById('btn-envoyer').style.display = 'none';
       setSendStatus('ok', 'Demande n° ' + data.numero + ' envoyée à Valérie France Deux (Directrice) et Marie Pierre Chenal (Resp. administrative et financière). Vous recevrez la décision par mail.');
     } catch (err) {
       console.error(err);
       setSendStatus('error', "L'envoi automatique a échoué. Cliquez sur « Envoyer via Outlook (secours) » pour transmettre votre demande.");
     } finally {
       envoiEnCours = false;
+      ecranEnvoi(false);
       if (btn) btn.disabled = false;
     }
   }
@@ -2060,5 +2121,27 @@
   })();
 </script>
 
+<!-- Fenêtre : vérification avant envoi -->
+<div class="modal-fond" id="modal-confirmation" role="dialog" aria-modal="true" aria-labelledby="modal-titre">
+  <div class="modal">
+    <h2 id="modal-titre">Vérifiez votre demande</h2>
+    <p class="modal-intro">Les informations ci-dessous sont-elles exactes ? Une fois envoyée, la demande est transmise
+      à la Direction et ne peut plus être modifiée.</p>
+    <table><tbody id="modal-recap"></tbody></table>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="modifierSaisie()">Non, je modifie</button>
+      <button type="button" class="btn btn-primary" id="btn-confirmer" onclick="confirmerEnvoi()">Oui, envoyer la demande</button>
+    </div>
+  </div>
+</div>
+
+<!-- Écran pendant l'envoi -->
+<div class="modal-fond" id="ecran-envoi" role="alertdialog" aria-modal="true" aria-live="assertive">
+  <div class="envoi-boite">
+    <div class="spinner" aria-hidden="true"></div>
+    <strong>Envoi de votre demande en cours</strong>
+    <p>Merci de ne pas fermer ni actualiser cette page.<br>Cela peut prendre quelques secondes.</p>
+  </div>
+</div>
 </body>
 </html>
